@@ -12,6 +12,9 @@
  * "Production" context. The dotenv files (.env, .env.dist, .env.local, .env.dev, .env.dev.local) are moved aside while
  * reading and restored afterwards, because they hold local values and are not deployed.
  *
+ * Rules can be bound to TYPO3 major versions (see forVersions()), e.g. when a configuration key was renamed. Rules that do not
+ * apply to the installed version are listed as "N/A" and can still be named in --skip.
+ *
  * Exit codes: 0 all checked rules ok (skipped rules are listed), 1 a rule failed or the configuration could not be read.
  *
  * Usage (from the project root, after composer install):
@@ -25,6 +28,7 @@ class SettingsChecker
     private const SUCCESS_COLOR = "\e[0;32m";
     private const INFO_COLOR = "\e[0;36m";
     private const SKIP_COLOR = "\e[0;33m";
+    private const NOT_APPLICABLE_COLOR = "\e[0;37m";
     private const RESET_COLOR = "\e[0m";
 
     public const EXIT_OK = 0;
@@ -35,7 +39,7 @@ class SettingsChecker
      */
     private const MATCH_ALL_IP_ENTRIES = ['*', '*.*.*.*', '0.0.0.0/0', '::/0'];
 
-    private const SECTIONS = ['BE', 'FE', 'SYS', 'MAIL', 'EXTENSIONS', 'HTTP', 'LOG', 'EXTCONF', 'DB'];
+    private const SECTIONS = ['BE', 'FE', 'SYS', 'MAIL', 'EXTENSIONS', 'HTTP', 'LOG', 'EXTCONF', 'DB', 'LANG'];
 
     /**
      * File names the fileDenyPattern must reject (FileNameValidator::DEFAULT_FILE_DENY_PATTERN blocks them all)
@@ -53,6 +57,11 @@ class SettingsChecker
 
     private string $rootDir;
 
+    /**
+     * Installed TYPO3 major version (typo3/cms-core)
+     */
+    private int $typo3MajorVersion = 0;
+
     /** @var string[] */
     private array $skippedRules = [];
 
@@ -64,9 +73,10 @@ class SettingsChecker
     private array $hiddenFiles = [];
 
     /**
-     * Results per rule: [ruleName => ['skipped' => bool, 'failures' => string[]]]
+     * Results per rule: [ruleName => ['skipped' => bool, 'notApplicable' => ?string, 'failures' => string[]]],
+     * notApplicable holds the version constraint of a rule that does not apply to the installed TYPO3 version.
      *
-     * @var array<string, array{skipped: bool, failures: string[]}>
+     * @var array<string, array{skipped: bool, notApplicable: ?string, failures: string[]}>
      */
     private array $results = [];
 
@@ -94,6 +104,14 @@ class SettingsChecker
             $this->addError('vendor/bin/typo3 not found. Run the script from the project root after composer install.');
             return false;
         }
+
+        $version = $this->detectTypo3Version();
+        if ($version === null) {
+            $this->addError('Could not read the TYPO3 version via TYPO3\CMS\Core\Information\Typo3Version.');
+            return false;
+        }
+        $this->typo3MajorVersion = (int)$version;
+        $this->printMessage("TYPO3 {$version}");
 
         $commands = $this->run('php vendor/bin/typo3 list --raw', $exitCode);
         if ($exitCode !== 0) {
@@ -128,16 +146,21 @@ class SettingsChecker
 
         $this->printMessage('');
 
-        foreach ($this->getRules() as $name => $check) {
-            $skipped = in_array($name, $this->skippedRules, true);
+        foreach ($this->getRules() as $name => $rule) {
+            ['versions' => $versions, 'check' => $check] = is_array($rule) ? $rule : ['versions' => null, 'check' => $rule];
+            $notApplicable = $versions !== null && !$this->matchesVersionConstraint($versions) ? $versions : null;
+            $skipped = $notApplicable === null && in_array($name, $this->skippedRules, true);
             $this->results[$name] = [
                 'skipped' => $skipped,
-                'failures' => $skipped ? [] : $check($configuration),
+                'notApplicable' => $notApplicable,
+                'failures' => $skipped || $notApplicable !== null ? [] : $check($configuration),
             ];
         }
 
         foreach ($this->results as $name => $result) {
-            if ($result['skipped']) {
+            if ($result['notApplicable'] !== null) {
+                $this->printMessage("N/A  {$name} (TYPO3 {$result['notApplicable']} only)", self::NOT_APPLICABLE_COLOR);
+            } elseif ($result['skipped']) {
                 $this->printMessage("SKIP {$name}", self::SKIP_COLOR);
             } elseif ($result['failures'] === []) {
                 $this->printMessage("OK   {$name}", self::SUCCESS_COLOR);
@@ -151,12 +174,15 @@ class SettingsChecker
         $count = fn(callable $filter): int => count(array_filter($this->results, $filter));
         $failed = $count(static fn(array $r): bool => $r['failures'] !== []);
         $skipped = $count(static fn(array $r): bool => $r['skipped']);
+        $notApplicable = $count(static fn(array $r): bool => $r['notApplicable'] !== null);
         $this->printMessage(sprintf(
-            "\n%d rules: %d ok, %d failed, %d skipped",
+            "\n%d rules: %d ok, %d failed, %d skipped, %d not applicable to TYPO3 %d",
             count($this->results),
-            count($this->results) - $failed - $skipped,
+            count($this->results) - $failed - $skipped - $notApplicable,
             $failed,
-            $skipped
+            $skipped,
+            $notApplicable,
+            $this->typo3MajorVersion
         ));
 
         if ($failed > 0) {
@@ -187,7 +213,8 @@ class SettingsChecker
             foreach (self::SECTIONS as $section) {
                 $json = implode("\n", $this->run(
                     'php vendor/bin/typo3 configuration:showactive ' . escapeshellarg($section) . ' --json',
-                    $exitCode
+                    $exitCode,
+                    false
                 ));
                 if ($exitCode !== 0) {
                     // Unset sections ("No configuration found") are fine, everything else is an error
@@ -195,7 +222,7 @@ class SettingsChecker
                         $this->printMessage("  {$section} is not set, using an empty section");
                         continue;
                     }
-                    throw new RuntimeException("configuration:showactive {$section} failed: {$json}");
+                    throw new RuntimeException("configuration:showactive {$section} failed with exit code {$exitCode}: {$json}");
                 }
                 $configuration[$section] = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
             }
@@ -262,7 +289,49 @@ class SettingsChecker
     }
 
     /**
-     * @return array<string, Closure(array): string[]>
+     * Installed TYPO3 version via the core API, e.g. "14.0.1"
+     */
+    private function detectTypo3Version(): ?string
+    {
+        $output = $this->run(
+            'php -r ' . escapeshellarg('require "vendor/autoload.php"; echo (new TYPO3\CMS\Core\Information\Typo3Version())->getVersion();'),
+            $exitCode
+        );
+        $version = trim(implode("\n", $output));
+        return $exitCode === 0 && preg_match('/^\d+\.\d+\.\d+/', $version) ? $version : null;
+    }
+
+    /**
+     * Bind a rule to TYPO3 major versions, e.g. when a configuration key was renamed in a major release.
+     *
+     * @param string $constraint Space-separated conditions on the major version, all of them must match: '<14', '>=14', '>=13 <15'
+     * @return array{versions: string, check: Closure}
+     */
+    private function forVersions(string $constraint, Closure $check): array
+    {
+        foreach (preg_split('/\s+/', trim($constraint)) as $condition) {
+            if (!preg_match('/^(<|<=|>|>=|==)\d+$/', $condition)) {
+                throw new LogicException("Invalid version constraint '{$constraint}'.");
+            }
+        }
+        return ['versions' => $constraint, 'check' => $check];
+    }
+
+    private function matchesVersionConstraint(string $constraint): bool
+    {
+        foreach (preg_split('/\s+/', trim($constraint)) as $condition) {
+            preg_match('/^(<|<=|>|>=|==)(\d+)$/', $condition, $matches);
+            if (!version_compare((string)$this->typo3MajorVersion, $matches[2], $matches[1])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Rules by name: a closure returning the failures, or forVersions() for rules that only apply to some TYPO3 versions
+     *
+     * @return array<string, Closure(array): string[]|array{versions: string, check: Closure(array): string[]}>
      */
     private function getRules(): array
     {
@@ -323,9 +392,9 @@ class SettingsChecker
             'DB.Connections.Default.charset' => fn(array $c): array => ($c['DB']['Connections']['Default']['charset'] ?? '') === 'utf8mb4'
                 ? []
                 : [sprintf("is '%s', expected 'utf8mb4'", $c['DB']['Connections']['Default']['charset'] ?? '')],
-            'EXTCONF.lang.availableLanguages' => fn(array $c): array => in_array('de', (array)($c['EXTCONF']['lang']['availableLanguages'] ?? []), true)
+            'EXTCONF.lang.availableLanguages' => $this->forVersions('<14', fn(array $c): array => in_array('de', (array)($c['EXTCONF']['lang']['availableLanguages'] ?? []), true)
                 ? []
-                : ["expected 'de' in the list of language packs"],
+                : ["expected 'de' in the list of language packs"]),
             'EXTENSIONS.*debug*' => function (array $c): array {
                 $failures = [];
                 foreach ($this->flatten($c['EXTENSIONS'] ?? [], 'EXTENSIONS') as $path => $value) {
@@ -354,6 +423,14 @@ class SettingsChecker
             'HTTP.verify' => fn(array $c): array => $this->isTruthy($c['HTTP']['verify'] ?? true)
                 ? []
                 : [sprintf('is %s, TLS certificates of outgoing requests would not be verified', var_export($c['HTTP']['verify'], true))],
+            'LANG.availableLocales' => $this->forVersions('>=14', function (array $c): array {
+                if (in_array('de', (array)($c['LANG']['availableLocales'] ?? []), true)) {
+                    return [];
+                }
+                return in_array('de', (array)($c['EXTCONF']['lang']['availableLanguages'] ?? []), true)
+                    ? ["expected 'de' in the list of language packs; EXTCONF.lang.availableLanguages is no longer read since TYPO3 v14, move it to LANG.availableLocales"]
+                    : ["expected 'de' in the list of language packs"];
+            }),
             'LOG.debug' => function (array $c): array {
                 $failures = [];
                 foreach ($this->findLogWriterConfigurations($c['LOG'] ?? [], 'LOG') as $path => $levels) {
@@ -537,14 +614,15 @@ class SettingsChecker
     /**
      * Run a shell command, print it like a CI log line and return its output (stdout and stderr).
      *
+     * @param bool $reportExitCode false if the caller handles a non-zero exit code itself (expected failures)
      * @return string[]
      */
-    private function run(string $command, ?int &$exitCode = null): array
+    private function run(string $command, ?int &$exitCode = null, bool $reportExitCode = true): array
     {
         $this->printMessage('$ ' . $command);
         $output = [];
         exec($command . ' 2>&1', $output, $exitCode);
-        if ($exitCode !== 0) {
+        if ($exitCode !== 0 && $reportExitCode) {
             $this->printMessage("  exit code {$exitCode}", self::ERROR_COLOR);
         }
         return $output;
