@@ -1,0 +1,63 @@
+# Usage: checks Svelte components and the committed API types against the OpenAPI spec of maikschneider/tca-api.
+#
+# include:
+#   - remote: 'https://github.xima.workers.dev/gitlab-templates/<release>/test-tca-api.yml'
+#     inputs:
+#       image: "node:24-slim@sha256:..."
+#       package_dir: "packages/sitepackage_name"
+#
+# Project contract:
+#   - composer script "api:spec" writes var/api/openapi.json
+#   - npm scripts "svelte:check" and "types:check" in package_dir
+#   - build-node artifacts contain node_modules/ of package_dir
+
+spec:
+  inputs:
+    image:
+      type: string
+      description: "Node.js image for the check jobs (pin with a digest in the project so Renovate can update it)."
+    package_dir:
+      type: string
+      default: "."
+      description: "Directory of the package.json that holds the svelte:check and types:check scripts."
+      regex: ^[A-Za-z0-9_./-]+$
+---
+.tca-api-rules:
+  rules:
+    - if: $RESET_JOB == 'true'
+      when: never
+    - if: $CI_COMMIT_TAG && $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
+      when: never
+    - when: on_success
+
+# OpenAPI spec as the code describes it. tca-api reads TCA and site config only, no database needed.
+build-api-spec:
+  extends: .tca-api-rules
+  stage: test
+  needs: [ "build-php" ]
+  script:
+    - composer api:spec
+  artifacts:
+    paths:
+      - var/api/openapi.json
+    expire_in: 1 day
+
+# Svelte components (script and template) against the committed API types. Needs no backend.
+test-svelte-check:
+  extends: .tca-api-rules
+  stage: test
+  image: $[[ inputs.image ]]
+  needs: [ "build-node" ]
+  script:
+    - cd "$[[ inputs.package_dir ]]"
+    - npm run svelte:check
+
+# Committed API types against types generated from the spec. Fails with the diff when they differ.
+test-types-vs-api:
+  extends: .tca-api-rules
+  stage: test
+  image: $[[ inputs.image ]]
+  needs: [ "build-node", "build-api-spec" ]
+  script:
+    - cd "$[[ inputs.package_dir ]]"
+    - npm run types:check
