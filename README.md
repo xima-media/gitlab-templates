@@ -41,6 +41,7 @@ include:
   * `build-php-no-dev`
   * `build-php-v11`
   * `build-node` ⚠️ needs configuration
+  * `build-api-spec` (from `test-api-spec.yml`) ⚠️ needs configuration
 
 * reset
   * `reset-upload-source` ⚠️ needs configuration
@@ -58,7 +59,7 @@ include:
   * `test-php-stan`
   * `test-php-unit`
   * `test-php-functional`
-  * `test-tca-api` (`build-api-spec`, `test-svelte-check`, `test-types-vs-api`) ⚠️ needs configuration
+  * `test-api-spec` ⚠️ needs configuration
   * `test-typoscript-lint`
   * `test-typo3-settings`
   * `test-xml-lint` ⛔️ deprecated
@@ -228,21 +229,16 @@ ddev exec php typo3-settings-checker.php
 
 The local site may fail for the second or two the dotenv files are moved aside. In Development context TYPO3 may use a cached `ext_localconf.php`; run `ddev typo3 cache:flush` after changing one.
 
-### `test-tca-api`
+### `test-api-spec`
 
-For projects that use [`maikschneider/tca-api`](https://github.com/maikschneider/tca-api) with the TCA API client. Three jobs, all in stage `test`:
+For projects that use [`maikschneider/tca-api`](https://github.com/maikschneider/tca-api) (>= 2.3.0) with the TCA API client. Two jobs:
 
-| Job | Image | Checks |
-|---|---|---|
-| `build-api-spec` | project `default.image` (PHP + Composer) | writes the OpenAPI spec as the code describes it (TCA and site config, no database) |
-| `test-svelte-check` | `inputs.image` | Svelte components (script and template) against the committed API types |
-| `test-types-vs-api` | `inputs.image` | committed API types against types generated from the spec, fails with the diff |
+| Job | Stage | Image | Does |
+|---|---|---|---|
+| `build-api-spec` | `build` | project `default.image` (PHP + Composer) | runs the Composer script `api:spec`, keeps `var/api/openapi.json` as artifact |
+| `test-api-spec` | `test` | `inputs.image` | runs the npm script `api:check` of the root `package.json` |
 
-The project provides:
-
-- a Composer script `api:spec` that writes `var/api/openapi.json`
-- the npm scripts `svelte:check` and `types:check` in `package_dir`
-- `node_modules/` of `package_dir` in the `artifact_paths` of `build-node`
+What both scripts run is up to the project. `api:spec` writes the spec to `var/api/openapi.json` (TCA and site config, no database):
 
 ```json
 "scripts": {
@@ -253,14 +249,26 @@ The project provides:
 }
 ```
 
+`api:check` reads the spec from there. The `node_modules/` it needs must be in the `artifact_paths` of `build-node`:
+
+```json
+"scripts": {
+  "types:check": "tca-api-client compare var/api/openapi.json path/to/api/generated/schema.d.ts",
+  "svelte:check": "tca-api-client check path/to/svelte",
+  "api:check": "npm run types:check && npm run svelte:check"
+}
+```
+
+If the scripts live in a sub-package, delegate from the root `package.json`, e.g. `"api:check": "cd packages/sitepackage_name && npm run api:check"`. The spec path in the sub-package scripts is then relative to the sub-package (`../../var/api/openapi.json`).
+
 ```yaml
 include:
-  - remote: 'https://github.xima.workers.dev/gitlab-templates/<release>/test-tca-api.yml'
+  - remote: 'https://github.xima.workers.dev/gitlab-templates/<release>/test-api-spec.yml'
     inputs:
       image: "node:24-slim@sha256:..."
-      # only if the npm scripts are not in the project root (default: ".")
-      package_dir: "packages/sitepackage_name"
 ```
+
+Generate the spec from the site that exposes the resources the frontend code uses (`tca_api.allowedResources` unset means all). Projects with one `schema.d.ts` per site are not covered yet.
 
 The jobs have no `changes:` rule on purpose: the spec depends on TCA, YAML and site configuration, a file filter would miss drift.
 
