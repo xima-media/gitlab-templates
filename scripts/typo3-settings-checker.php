@@ -528,6 +528,9 @@ class SettingsChecker
                 }
                 return $failures;
             },
+            'SYS.features.security.system.enforceFileExtensionMimeTypeConsistency' => fn(array $c): array => $this->isTruthy($c['SYS']['features']['security.system.enforceFileExtensionMimeTypeConsistency'] ?? true)
+                ? []
+                : ['is disabled, expected true (otherwise files are accepted whose content does not match the file extension, e.g. HTML or PHP as image.png)'],
             'SYS.productionExceptionHandler' => function (array $c): array {
                 $value = ltrim((string)($c['SYS']['productionExceptionHandler'] ?? ''), '\\');
                 return str_ends_with($value, 'DebugExceptionHandler')
