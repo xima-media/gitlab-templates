@@ -192,6 +192,7 @@ The job reads the active `TYPO3_CONF_VARS` (core defaults, `settings.php`, `addi
 | `SYS.devIPmask` | | no entry that matches every address (`*`, `*.*.*.*`, `0.0.0.0/0`, `::/0`); explicit IPs are fine |
 | `SYS.displayErrors` | | `0` (or `-1` with a `devIPmask` without such an entry) |
 | `SYS.features.security` | | `security.backend.enforceReferrer` on, `security.frontend.allowInsecure*` off |
+| `SYS.features.security.frontend.enforceContentSecurityPolicy` | | the frontend enforces a Content-Security-Policy on every site: the feature toggle is `true` or the site's `csp.yaml` sets `enforce`; fails for a site with `active: false`, `enforce: false` or only `report` in `csp.yaml` |
 | `SYS.productionExceptionHandler` | | not the `DebugExceptionHandler` |
 | `SYS.reverseProxyIP` | | no entry that matches every address |
 | `SYS.systemMaintainers` | | not empty |
