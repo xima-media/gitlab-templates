@@ -528,6 +528,9 @@ class SettingsChecker
                 }
                 return $failures;
             },
+            'SYS.features.security.backend.htmlSanitizeRte' => fn(array $c): array => $this->isTruthy($c['SYS']['features']['security.backend.htmlSanitizeRte'] ?? false)
+                ? []
+                : [sprintf('is %s, expected true (sanitizes rich-text content saved in the backend against cross-site scripting)', var_export($c['SYS']['features']['security.backend.htmlSanitizeRte'] ?? null, true))],
             'SYS.productionExceptionHandler' => function (array $c): array {
                 $value = ltrim((string)($c['SYS']['productionExceptionHandler'] ?? ''), '\\');
                 return str_ends_with($value, 'DebugExceptionHandler')
