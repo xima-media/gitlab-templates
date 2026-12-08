@@ -365,6 +365,9 @@ class SettingsChecker
             'BE.adminOnly' => fn(array $c): array => (int)($c['BE']['adminOnly'] ?? 0) === 0
                 ? []
                 : [sprintf('is %d, expected 0 (otherwise editors are locked out of the backend)', $c['BE']['adminOnly'])],
+            'BE.cookieSameSite' => fn(array $c): array => strtolower((string)($c['BE']['cookieSameSite'] ?? 'strict')) === 'lax'
+                ? []
+                : [sprintf("is '%s', expected 'lax' (with 'strict' the backend session cookie is not sent on the redirect back from the authentik login)", $c['BE']['cookieSameSite'] ?? 'strict')],
             'BE.debug' => fn(array $c): array => $this->isTruthy($c['BE']['debug'] ?? null)
                 ? [sprintf('is %s, expected false', var_export($c['BE']['debug'], true))]
                 : [],

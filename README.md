@@ -166,6 +166,7 @@ The job reads the active `TYPO3_CONF_VARS` (core defaults, `settings.php`, `addi
 |---|---|---|
 | `*.devHosts` | | no DDEV/Docker hosts (`*.ddev.site`, `host.docker.internal`, `ddev-*-db`, DB host `db`) in `DB`, `EXTENSIONS`, `HTTP` |
 | `BE.adminOnly` | | `0` (`1` also blocks the TYPO3 CLI, the job then fails with that error) |
+| `BE.cookieSameSite` | | `lax` (core default `strict` breaks the authentik login redirect, `none` is too weak) |
 | `BE.debug` | | `false` |
 | `BE.fileDenyPattern` | | still blocks `.php`, `.php5`, `.phtml`, `.phar`, `.php.jpg`, `.htaccess` (unset = core default, fine) |
 | `BE.lockSSL` | | `true` |
