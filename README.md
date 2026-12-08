@@ -192,6 +192,7 @@ The job reads the active `TYPO3_CONF_VARS` (core defaults, `settings.php`, `addi
 | `SYS.devIPmask` | | no entry that matches every address (`*`, `*.*.*.*`, `0.0.0.0/0`, `::/0`); explicit IPs are fine |
 | `SYS.displayErrors` | | `0` (or `-1` with a `devIPmask` without such an entry) |
 | `SYS.features.security` | | `security.backend.enforceReferrer` on, `security.frontend.allowInsecure*` off |
+| `SYS.features.security.backend.htmlSanitizeRte` | | `true` (core default `false`): RTE content is sanitized when saved in the backend |
 | `SYS.productionExceptionHandler` | | not the `DebugExceptionHandler` |
 | `SYS.reverseProxyIP` | | no entry that matches every address |
 | `SYS.systemMaintainers` | | not empty |
