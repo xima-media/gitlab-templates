@@ -1,0 +1,49 @@
+# Usage: checks the frontend code against the OpenAPI spec of maikschneider/tca-api (>= 2.3.0).
+#
+# include:
+#   - remote: 'https://github.xima.workers.dev/gitlab-templates/<release>/test-api-spec.yml'
+#     inputs:
+#       image: "node:24-slim@sha256:..."
+#
+# Project contract:
+#   - a Composer script "api:spec" writes the spec to var/api/openapi.json
+#   - an npm script "api:check" in the root package.json runs the checks (e.g. tca-api-client compare + check)
+#   - build-node artifacts contain the node_modules/ the checks need
+#   - default.image has PHP and Composer (build-api-spec runs in it)
+#
+# No changes: rule on purpose: the spec depends on TCA, YAML and site config, a file filter would miss drift.
+
+spec:
+  inputs:
+    image:
+      type: string
+      description: "Node.js image for the check job (pin with a digest in the project so Renovate can update it)."
+---
+.api-spec-rules:
+  rules:
+    - if: $RESET_JOB == 'true'
+      when: never
+    - if: $CI_COMMIT_TAG && $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
+      when: never
+    - when: on_success
+
+# OpenAPI spec as the code describes it. tca-api reads TCA and site config only, no database needed.
+build-api-spec:
+  extends: .api-spec-rules
+  stage: build
+  needs: [ "build-php" ]
+  script:
+    - composer api:spec
+  artifacts:
+    paths:
+      - var/api/openapi.json
+    expire_in: 1 day
+
+# Frontend code against the spec. What runs is defined in the project's "api:check" script.
+test-api-spec:
+  extends: .api-spec-rules
+  stage: test
+  image: $[[ inputs.image ]]
+  needs: [ "build-node", "build-api-spec" ]
+  script:
+    - npm run api:check

@@ -41,6 +41,7 @@ include:
   * `build-php-no-dev`
   * `build-php-v11`
   * `build-node` ⚠️ needs configuration
+  * `build-api-spec` (from `test-api-spec.yml`) ⚠️ needs configuration
 
 * reset
   * `reset-upload-source` ⚠️ needs configuration
@@ -58,6 +59,7 @@ include:
   * `test-php-stan`
   * `test-php-unit`
   * `test-php-functional`
+  * `test-api-spec` ⚠️ needs configuration
   * `test-typoscript-lint`
   * `test-typo3-settings`
   * `test-xml-lint` ⛔️ deprecated
@@ -229,6 +231,49 @@ ddev exec php typo3-settings-checker.php
 ```
 
 The local site may fail for the second or two the dotenv files are moved aside. In Development context TYPO3 may use a cached `ext_localconf.php`; run `ddev typo3 cache:flush` after changing one.
+
+### `test-api-spec`
+
+For projects that use [`maikschneider/tca-api`](https://github.com/maikschneider/tca-api) (>= 2.3.0) with the TCA API client. Two jobs:
+
+| Job | Stage | Image | Does |
+|---|---|---|---|
+| `build-api-spec` | `build` | project `default.image` (PHP + Composer) | runs the Composer script `api:spec`, keeps `var/api/openapi.json` as artifact |
+| `test-api-spec` | `test` | `inputs.image` | runs the npm script `api:check` of the root `package.json` |
+
+What both scripts run is up to the project. `api:spec` writes the spec to `var/api/openapi.json` (TCA and site config, no database):
+
+```json
+"scripts": {
+  "api:spec": [
+    "mkdir -p var/api",
+    "typo3 tca-api:openapi main --output var/api/openapi.json"
+  ]
+}
+```
+
+`api:check` reads the spec from there. The `node_modules/` it needs must be in the `artifact_paths` of `build-node`:
+
+```json
+"scripts": {
+  "types:check": "tca-api-client compare var/api/openapi.json path/to/api/generated/schema.d.ts",
+  "svelte:check": "tca-api-client check path/to/svelte",
+  "api:check": "npm run types:check && npm run svelte:check"
+}
+```
+
+If the scripts live in a sub-package, delegate from the root `package.json`, e.g. `"api:check": "cd packages/sitepackage_name && npm run api:check"`. The spec path in the sub-package scripts is then relative to the sub-package (`../../var/api/openapi.json`).
+
+```yaml
+include:
+  - remote: 'https://github.xima.workers.dev/gitlab-templates/<release>/test-api-spec.yml'
+    inputs:
+      image: "node:24-slim@sha256:..."
+```
+
+Generate the spec from the site that exposes the resources the frontend code uses (`tca_api.allowedResources` unset means all). Projects with one `schema.d.ts` per site are not covered yet.
+
+The jobs have no `changes:` rule on purpose: the spec depends on TCA, YAML and site configuration, a file filter would miss drift.
 
 ## Configure Reset jobs
 
