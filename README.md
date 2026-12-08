@@ -191,7 +191,9 @@ The job reads the active `TYPO3_CONF_VARS` (core defaults, `settings.php`, `addi
 | `SYS.defaultScheme` | | `https` |
 | `SYS.devIPmask` | | no entry that matches every address (`*`, `*.*.*.*`, `0.0.0.0/0`, `::/0`); explicit IPs are fine |
 | `SYS.displayErrors` | | `0` (or `-1` with a `devIPmask` without such an entry) |
-| `SYS.features.security` | | `security.backend.enforceReferrer` on, `security.frontend.allowInsecure*` off |
+| `SYS.features.security.backend.enforceReferrer` | | not disabled |
+| `SYS.features.security.frontend.allowInsecureFrameOptionInShowImageController` | | not enabled |
+| `SYS.features.security.frontend.allowInsecureSiteResolutionByQueryParameters` | | not enabled |
 | `SYS.productionExceptionHandler` | | not the `DebugExceptionHandler` |
 | `SYS.reverseProxyIP` | | no entry that matches every address |
 | `SYS.systemMaintainers` | | not empty |
