@@ -174,6 +174,7 @@ The job reads the active `TYPO3_CONF_VARS` (core defaults, `settings.php`, `addi
 | `DB.Connections.Default.charset` | | `utf8mb4` |
 | `EXTCONF.lang.availableLanguages` | < 14 | contains `de` |
 | `EXTENSIONS.*debug*` | | every extension setting with `debug` in its key is falsy |
+| `FE.cacheHash.enforceValidation` | | `true` (core default `false`, new installations `true`): requests with query parameters need a valid cHash |
 | `FE.debug` | | `false` |
 | `FE.disableNoCacheParameter` | | `true` |
 | `FE.pageNotFoundOnCHashError` | | `true` |
