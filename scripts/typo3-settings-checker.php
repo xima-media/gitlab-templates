@@ -528,6 +528,9 @@ class SettingsChecker
                 }
                 return $failures;
             },
+            'SYS.features.security.form.allowUnrestrictedFileUploadMimeTypes' => fn(array $c): array => $this->isTruthy($c['SYS']['features']['security.form.allowUnrestrictedFileUploadMimeTypes'] ?? false)
+                ? ['is enabled, expected false (EXT:form upload fields without allowedMimeTypes would accept any file, e.g. HTML or SVG)']
+                : [],
             'SYS.productionExceptionHandler' => function (array $c): array {
                 $value = ltrim((string)($c['SYS']['productionExceptionHandler'] ?? ''), '\\');
                 return str_ends_with($value, 'DebugExceptionHandler')
