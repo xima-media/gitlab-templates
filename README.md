@@ -136,6 +136,14 @@ test-composer-sitepackage:
     - php sitepackage-req-checker.php packages/sitepackage_name/composer.json --ci=sitepackage-req-checker-report.xml
 ```
 
+The include takes these inputs:
+
+| Input | Default | Description |
+|---|---|---|
+| `checker_url` | script of the release tag | URL of `sitepackage-req-checker.php`, e.g. to test a branch of this repository |
+
+The script lives in [`scripts/sitepackage-req-checker.php`](scripts/sitepackage-req-checker.php); the job downloads it from the release tag (`checker_url`).
+
 ### `test-es-lint`
 
 Add this to your `.gitlab-ci.yml` to configure the node version:

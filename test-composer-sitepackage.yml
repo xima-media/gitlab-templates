@@ -1,8 +1,25 @@
+# Usage: checks that every TYPO3 extension required in the root composer.json is also required by the sitepackage.
+#
+# include:
+#   - 'https://github.xima.workers.dev/gitlab-templates/<release>/test-composer-sitepackage.yml'
+#
+# test-composer-sitepackage:
+#   script:
+#     - php sitepackage-req-checker.php packages/sitepackage_name/composer.json --ci=sitepackage-req-checker-report.xml
+
+spec:
+  inputs:
+    checker_url:
+      type: string
+      # Must point to the tag of the release that ships this file: bump it in every release.
+      default: "https://github.xima.workers.dev/gitlab-templates/2.1.2/scripts/sitepackage-req-checker.php"
+      description: "URL of sitepackage-req-checker.php, e.g. to test a branch of this repository."
+---
 test-composer-sitepackage:
   stage: test
   needs: [ "build-php" ]
   before_script:
-    - curl https://gist.githubusercontent.com/maikschneider/7a3df2a210b54900e21dee361dea64cb/raw/ba47fa3496ea62d9f102cf16fc11f56d20c44aa3/sitepackage-req-checker.php > sitepackage-req-checker.php
+    - curl --fail --silent --show-error "$[[ inputs.checker_url ]]" > sitepackage-req-checker.php
     - chmod +x sitepackage-req-checker.php
   script:
     - echo "This step needs configuration"
