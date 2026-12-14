@@ -21,7 +21,7 @@ test-typo3-settings:
   stage: test
   needs: [ "build-php" ]
   before_script:
-    - curl --noproxy '*' --fail --silent --show-error "$[[ inputs.checker_url ]]" > typo3-settings-checker.php
+    - curl --fail --silent --show-error "$[[ inputs.checker_url ]]" > typo3-settings-checker.php
   script:
     - php typo3-settings-checker.php --skip="$[[ inputs.skip_rules ]]"
   rules:
