@@ -515,19 +515,15 @@ class SettingsChecker
                 }
                 return [sprintf('is %d, expected 0 (or -1 together with a devIPmask that does not match every address)', $value)];
             },
-            'SYS.features.security' => function (array $c): array {
-                $features = $c['SYS']['features'] ?? [];
-                $failures = [];
-                if (!$this->isTruthy($features['security.backend.enforceReferrer'] ?? true)) {
-                    $failures[] = 'security.backend.enforceReferrer is disabled, expected true';
-                }
-                foreach (['security.frontend.allowInsecureSiteResolutionByQueryParameters', 'security.frontend.allowInsecureFrameOptionInShowImageController'] as $feature) {
-                    if ($this->isTruthy($features[$feature] ?? false)) {
-                        $failures[] = sprintf('%s is enabled, expected false', $feature);
-                    }
-                }
-                return $failures;
-            },
+            'SYS.features.security.backend.enforceReferrer' => fn(array $c): array => $this->isTruthy($c['SYS']['features']['security.backend.enforceReferrer'] ?? true)
+                ? []
+                : ['is disabled, expected true (protects backend and Install Tool against same-site request forgery)'],
+            'SYS.features.security.frontend.allowInsecureFrameOptionInShowImageController' => fn(array $c): array => $this->isTruthy($c['SYS']['features']['security.frontend.allowInsecureFrameOptionInShowImageController'] ?? false)
+                ? ['is enabled, expected false']
+                : [],
+            'SYS.features.security.frontend.allowInsecureSiteResolutionByQueryParameters' => fn(array $c): array => $this->isTruthy($c['SYS']['features']['security.frontend.allowInsecureSiteResolutionByQueryParameters'] ?? false)
+                ? ['is enabled, expected false']
+                : [],
             'SYS.productionExceptionHandler' => function (array $c): array {
                 $value = ltrim((string)($c['SYS']['productionExceptionHandler'] ?? ''), '\\');
                 return str_ends_with($value, 'DebugExceptionHandler')
