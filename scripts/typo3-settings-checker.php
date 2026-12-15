@@ -404,6 +404,9 @@ class SettingsChecker
                 }
                 return $failures;
             },
+            'FE.cacheHash.enforceValidation' => fn(array $c): array => $this->isTruthy($c['FE']['cacheHash']['enforceValidation'] ?? false)
+                ? []
+                : [sprintf('is %s, expected true (otherwise requests with query parameters but without cHash fill the page cache; default for new installations)', var_export($c['FE']['cacheHash']['enforceValidation'] ?? null, true))],
             'FE.debug' => fn(array $c): array => $this->isTruthy($c['FE']['debug'] ?? null)
                 ? [sprintf('is %s, expected false', var_export($c['FE']['debug'], true))]
                 : [],
