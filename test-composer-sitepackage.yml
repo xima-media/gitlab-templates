@@ -12,7 +12,7 @@ spec:
     checker_url:
       type: string
       # Must point to the tag of the release that ships this file: bump it in every release.
-      default: "https://github.xima.workers.dev/gitlab-templates/2.1.2/scripts/sitepackage-req-checker.php"
+      default: "https://github.xima.workers.dev/gitlab-templates/2.2.1/scripts/sitepackage-req-checker.php"
       description: "URL of sitepackage-req-checker.php, e.g. to test a branch of this repository."
 ---
 test-composer-sitepackage:

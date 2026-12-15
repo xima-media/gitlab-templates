@@ -4,27 +4,26 @@ Collection of reusable GitLab steps.
 
 ```yml
 include:
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/.deploy-prepare.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/build-php.yml'
-  # build-node requires inputs since 2.0.0, see "Configure jobs" below
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/build-node.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-composer-normalize.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-editorconfig-lint.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-composer-sitepackage.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-es-lint.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-language-lint.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-html-lint.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-php-lint.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-php-cs-fixer.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-php-stan.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-php-unit.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-php-functional.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-typoscript-lint.yml'
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-yaml-lint.yml'
-  - remote: 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/test-typo3-settings.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/.deploy-prepare.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/build-php.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/build-node.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-composer-normalize.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-editorconfig-lint.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-composer-sitepackage.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-es-lint.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-language-lint.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-html-lint.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-php-lint.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-php-cs-fixer.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-php-stan.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-php-unit.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-php-functional.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-typoscript-lint.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-yaml-lint.yml'
+  - remote: 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/test-typo3-settings.yml'
     inputs:
       skip_rules: ""
-  - remote: 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.6.0/deploy.yml'
+  - remote: 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/deploy.yml'
     inputs:
       ci_server_url: https://git.example.com
       live_environment_url: 'https://example.com/'
@@ -86,7 +85,7 @@ variables:
   COMPOSER_INSTALL_OPTIONS: "--ignore-platform-req=ext-ldap"
 
 include:
-  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/1.0.0/build-php.yml'
+  - 'https://raw.githubusercontent.com/xima-media/gitlab-templates/2.2.1/build-php.yml'
 ```
 
 ### `build-node`
