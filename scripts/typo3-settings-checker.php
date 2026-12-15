@@ -302,6 +302,27 @@ class SettingsChecker
     }
 
     /**
+     * The csp.yaml of every site (config/sites/<identifier>/config.yaml), null for a site without csp.yaml.
+     * Parsed with the project's symfony/yaml, as the core does (SiteConfiguration::getContentSecurityPolicies()).
+     *
+     * @return array<string, ?array>
+     */
+    private function loadSiteCspConfigurations(): array
+    {
+        $code = 'require "vendor/autoload.php"; $sites = [];'
+            . ' foreach (glob("config/sites/*/config.yaml") as $file) {'
+            . ' $csp = dirname($file) . "/csp.yaml";'
+            . ' $sites[basename(dirname($file))] = is_file($csp) ? (array)Symfony\Component\Yaml\Yaml::parseFile($csp) : null;'
+            . ' }'
+            . ' echo json_encode((object)$sites, JSON_THROW_ON_ERROR);';
+        $output = implode("\n", $this->run('php -r ' . escapeshellarg($code), $exitCode));
+        if ($exitCode !== 0) {
+            throw new RuntimeException("Could not read the csp.yaml of the sites:\n" . $output);
+        }
+        return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Bind a rule to TYPO3 major versions, e.g. when a configuration key was renamed in a major release.
      *
      * @param string $constraint Space-separated conditions on the major version, all of them must match: '<14', '>=14', '>=13 <15'
@@ -524,6 +545,36 @@ class SettingsChecker
                 foreach (['security.frontend.allowInsecureSiteResolutionByQueryParameters', 'security.frontend.allowInsecureFrameOptionInShowImageController'] as $feature) {
                     if ($this->isTruthy($features[$feature] ?? false)) {
                         $failures[] = sprintf('%s is enabled, expected false', $feature);
+                    }
+                }
+                return $failures;
+            },
+            'SYS.features.security.frontend.enforceContentSecurityPolicy' => function (array $c): array {
+                // Same resolution as the core's DispositionMapFactory::buildDispositionMap(): a site-specific enforce or
+                // report in csp.yaml replaces the feature toggles, which only act as fallback
+                $featureEnabled = $this->isTruthy($c['SYS']['features']['security.frontend.enforceContentSecurityPolicy'] ?? false);
+                try {
+                    $sites = $this->loadSiteCspConfigurations();
+                } catch (Throwable $e) {
+                    return [$e->getMessage()];
+                }
+                if ($sites === []) {
+                    return $featureEnabled ? [] : ['is false, expected true (no site found in config/sites)'];
+                }
+                $isActive = static fn(mixed $assignment): bool => $assignment === true || is_array($assignment);
+                $failures = [];
+                foreach ($sites as $site => $csp) {
+                    $csp ??= [];
+                    if (!(bool)($csp['active'] ?? true)) {
+                        $failures[] = sprintf("site %s: csp.yaml sets 'active: false', the frontend sends no Content-Security-Policy", $site);
+                    } elseif ($isActive($csp['enforce'] ?? null)) {
+                        continue;
+                    } elseif ($isActive($csp['report'] ?? null)) {
+                        $failures[] = sprintf("site %s: csp.yaml only sets 'report', the policy is not enforced", $site);
+                    } elseif (($csp['enforce'] ?? null) === false) {
+                        $failures[] = sprintf("site %s: csp.yaml sets 'enforce: false'", $site);
+                    } elseif (!$featureEnabled) {
+                        $failures[] = sprintf("site %s: the feature toggle is false and csp.yaml does not set 'enforce'", $site);
                     }
                 }
                 return $failures;
