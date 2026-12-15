@@ -528,6 +528,9 @@ class SettingsChecker
                 }
                 return $failures;
             },
+            'SYS.features.security.system.enforceAllowedFileExtensions' => fn(array $c): array => $this->isTruthy($c['SYS']['features']['security.system.enforceAllowedFileExtensions'] ?? false)
+                ? []
+                : [sprintf('is %s, expected true (only file extensions listed in SYS.textfile_ext, SYS.mediafile_ext and SYS.miscfile_ext can be uploaded; default for new installations)', var_export($c['SYS']['features']['security.system.enforceAllowedFileExtensions'] ?? null, true))],
             'SYS.productionExceptionHandler' => function (array $c): array {
                 $value = ltrim((string)($c['SYS']['productionExceptionHandler'] ?? ''), '\\');
                 return str_ends_with($value, 'DebugExceptionHandler')
